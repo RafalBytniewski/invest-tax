@@ -217,7 +217,7 @@
                                 <input id="transaction-exchange-rate" type="number" step="0.00000001" min="0" wire:model.live="exchange_rate" class="h-11 w-full rounded-lg border border-gray-300 bg-white px-3 pr-24 text-sm text-gray-900 focus:border-gray-500 focus:outline-hidden focus:ring-2 focus:ring-gray-300 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-500 dark:focus:ring-zinc-700">
                                 <span class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs font-semibold text-gray-500 dark:text-zinc-400">{{ $walletCurrency }}/{{ $priceCurrency }}</span>
                             </div>
-                            <p class="mt-2 text-xs text-gray-500 dark:text-zinc-400">1 {{ $priceCurrency }} = {{ $exchange_rate ?: '—' }} {{ $walletCurrency }}</p>
+                            <button type="button" wire:click="calculateExchangeRate" class="mt-3 rounded-lg border border-gray-300 px-3 py-2 text-xs font-semibold text-gray-700 transition hover:bg-gray-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800">Calculate exchange rate from total</button>
                             @error('exchange_rate') <p class="mt-2 text-sm text-rose-600 dark:text-rose-400">{{ $message }}</p> @enderror
                         </div>
                     @endif
@@ -228,7 +228,10 @@
                             <input id="transaction-total" type="number" step="0.00000001" min="0" wire:model.live="total_value" class="h-11 w-full rounded-lg border border-gray-300 bg-white px-3 pr-16 text-sm text-gray-900 focus:border-gray-500 focus:outline-hidden focus:ring-2 focus:ring-gray-300 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-500 dark:focus:ring-zinc-700">
                             <span class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs font-semibold text-gray-500 dark:text-zinc-400">{{ $walletCurrency ?? '—' }}</span>
                         </div>
-                        <p class="mt-2 text-xs text-gray-500 dark:text-zinc-400">Enter a total to calculate the exchange rate, or edit the rate manually.</p>
+                        <div class="mt-3 flex flex-wrap items-center gap-3">
+                            <button type="button" wire:click="calculateTotalValue" class="rounded-lg border border-gray-300 px-3 py-2 text-xs font-semibold text-gray-700 transition hover:bg-gray-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800">Calculate total value from rate</button>
+                        </div>
+                        @error('total_value') <p class="mt-2 text-sm text-rose-600 dark:text-rose-400">{{ $message }}</p> @enderror
                     </div>
 
                     <div>

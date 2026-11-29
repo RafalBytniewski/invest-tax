@@ -108,19 +108,6 @@ class FormModal extends Component
 
     }
 
-    public function updated(string $field): void
-    {
-        if ($field === 'total_value') {
-            $this->recalculateExchangeRate();
-
-            return;
-        }
-
-        if (in_array($field, ['quantity', 'price_per_unit', 'exchange_rate'], true)) {
-            $this->recalculateTotalValue();
-        }
-    }
-
     public function updatedWallet(): void
     {
         $this->syncCurrencyContext(true);
@@ -270,7 +257,7 @@ class FormModal extends Component
             'type' => 'required|in:buy,sell',
             'quantity' => 'required|numeric|gt:0',
             'price_per_unit' => 'required|numeric|gte:0',
-            'total_value' => 'required|numeric|gte:0',
+            'total_value' => 'required|numeric|gt:0',
             'exchange_rate' => 'nullable|numeric|gt:0',
             'date' => 'required|date',
             'notes' => 'nullable|string|max:500',
@@ -315,18 +302,12 @@ class FormModal extends Component
 
         $validated['exchange_rate'] = (float) $this->exchange_rate;
 
-        $calculatedTotalValue = abs(
-            (float) $validated['quantity']
-            * (float) $validated['price_per_unit']
-            * (float) $validated['exchange_rate']
-        );
-
         if ($validated['type'] === 'sell') {
             $validated['quantity'] = -abs((float) $validated['quantity']);
-            $validated['total_value'] = -$calculatedTotalValue;
+            $validated['total_value'] = -abs((float) $validated['total_value']);
         } else {
             $validated['quantity'] = abs((float) $validated['quantity']);
-            $validated['total_value'] = $calculatedTotalValue;
+            $validated['total_value'] = abs((float) $validated['total_value']);
         }
 
         $this->total_value = abs($validated['total_value']);
@@ -455,8 +436,37 @@ class FormModal extends Component
                 : null;
         }
 
-        $this->recalculateTotalValue();
         $this->refreshAvailableQuantity();
+    }
+
+    public function calculateTotalValue(): void
+    {
+        $marketValue = (float) ($this->quantity ?? 0) * (float) ($this->price_per_unit ?? 0);
+        $exchangeRate = (float) ($this->exchange_rate ?? 0);
+
+        if ($marketValue <= 0 || $exchangeRate <= 0) {
+            $this->addError('total_value', 'Enter quantity, price per unit and exchange rate first.');
+
+            return;
+        }
+
+        $this->total_value = round($marketValue * $exchangeRate, 8);
+        $this->resetValidation('total_value');
+    }
+
+    public function calculateExchangeRate(): void
+    {
+        $marketValue = (float) ($this->quantity ?? 0) * (float) ($this->price_per_unit ?? 0);
+        $totalValue = (float) ($this->total_value ?? 0);
+
+        if ($marketValue <= 0 || $totalValue <= 0) {
+            $this->addError('exchange_rate', 'Enter quantity, price per unit and total value first.');
+
+            return;
+        }
+
+        $this->exchange_rate = round($totalValue / $marketValue, 8);
+        $this->resetValidation('exchange_rate');
     }
 
     protected function refreshAvailableQuantity(): void

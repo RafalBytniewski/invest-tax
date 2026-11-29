@@ -25,6 +25,10 @@ class AssetPrice extends Model
         'asset_id'
     ];
 
+    protected $casts = [
+        'date' => 'date',
+    ];
+
     public function asset(): BelongsTo{
         return $this->belongsTo(Asset::class);
     }

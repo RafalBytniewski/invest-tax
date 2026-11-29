@@ -92,6 +92,7 @@ class TransactionFormModalTest extends TestCase
             ->set('type', 'sell')
             ->set('quantity', 2)
             ->set('price_per_unit', 125.50)
+            ->call('calculateTotalValue')
             ->set('date', '2026-10-14')
             ->call('save')
             ->assertSet('showModal', false);
@@ -143,6 +144,7 @@ class TransactionFormModalTest extends TestCase
             ->assertSet('availableQuantity', 5.0)
             ->set('quantity', 6)
             ->set('price_per_unit', 125.50)
+            ->call('calculateTotalValue')
             ->set('date', '2026-10-14')
             ->call('save')
             ->assertHasErrors(['quantity']);
@@ -169,6 +171,7 @@ class TransactionFormModalTest extends TestCase
             ->set('quantity', 2)
             ->set('price_per_unit', 125.50)
             ->set('exchange_rate', 4)
+            ->call('calculateTotalValue')
             ->set('fees', [
                 ['type' => 'exchange/broker', 'currency' => 'GBP', 'value' => 2.50],
                 ['type' => 'network', 'currency' => 'USD', 'value' => 1.25],
@@ -212,7 +215,7 @@ class TransactionFormModalTest extends TestCase
         Storage::disk('local')->assertMissing($attachment->path);
     }
 
-    public function test_editing_total_value_calculates_exchange_rate_and_editing_rate_calculates_total_value(): void
+    public function test_calculation_buttons_update_only_their_target_value(): void
     {
         $user = User::factory()->create();
         $wallet = $this->createWallet($user, 'Main wallet');
@@ -227,10 +230,16 @@ class TransactionFormModalTest extends TestCase
             ->set('quantity', 2)
             ->set('price_per_unit', 125.50)
             ->set('exchange_rate', 4)
-            ->set('total_value', 1004)
-            ->assertSet('exchange_rate', 4)
+            ->call('calculateTotalValue')
+            ->assertSet('total_value', 1004.0)
+            ->set('total_value', 1100)
+            ->assertSet('exchange_rate', 4.0)
+            ->call('calculateExchangeRate')
+            ->assertSet('exchange_rate', 4.38247012)
             ->set('exchange_rate', 5)
-            ->assertSet('total_value', 1255);
+            ->assertSet('total_value', 1100.0)
+            ->call('calculateTotalValue')
+            ->assertSet('total_value', 1255.0);
     }
 
     public function test_transaction_requires_exchange_rate_when_price_and_wallet_currencies_differ(): void
@@ -247,6 +256,7 @@ class TransactionFormModalTest extends TestCase
             ->set('type', 'buy')
             ->set('quantity', 2)
             ->set('price_per_unit', 125.50)
+            ->set('total_value', 251)
             ->set('date', '2026-10-14')
             ->call('save')
             ->assertHasErrors(['exchange_rate']);
