@@ -2,6 +2,7 @@
 import argparse
 import json
 import logging
+import math
 from pathlib import Path
 
 import yfinance as yf
@@ -15,6 +16,8 @@ logging.basicConfig(
 
 def download_prices(assets):
     results = []
+    failures = []
+    successful_asset_ids = set()
 
     for asset in assets:
         asset_id = asset["id"]
@@ -35,25 +38,62 @@ def download_prices(assets):
             )
 
             if history.empty:
-                logging.warning("No data for %s", symbol)
+                failures.append({
+                    "asset_id": asset_id,
+                    "symbol": symbol,
+                    "error": "No data returned"
+                })
                 continue
 
             for date, row in history.iterrows():
+                close = finite_number(row["Close"])
+
+                if close is None:
+                    logging.warning("Invalid close price for %s on %s", symbol, date)
+                    continue
+
                 results.append({
                     "asset_id": asset_id,
                     "date": date.strftime("%Y-%m-%d"),
-                    "open": float(row["Open"]),
-                    "high": float(row["High"]),
-                    "low": float(row["Low"]),
-                    "close": float(row["Close"]),
-                    "volume": int(row["Volume"])
-                    if row["Volume"] == row["Volume"] else None
+                    "open": finite_number(row["Open"]),
+                    "high": finite_number(row["High"]),
+                    "low": finite_number(row["Low"]),
+                    "close": close,
+                    "volume": finite_integer(row["Volume"])
+                })
+                successful_asset_ids.add(asset_id)
+
+            if asset_id not in successful_asset_ids:
+                failures.append({
+                    "asset_id": asset_id,
+                    "symbol": symbol,
+                    "error": "No valid close prices returned"
                 })
 
-        except Exception:
+        except Exception as exception:
             logging.exception("Failed to download %s", symbol)
+            failures.append({
+                "asset_id": asset_id,
+                "symbol": symbol,
+                "error": str(exception)
+            })
 
-    return results
+    return results, failures, successful_asset_ids
+
+
+def finite_number(value):
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+
+    return number if math.isfinite(number) else None
+
+
+def finite_integer(value):
+    number = finite_number(value)
+
+    return int(number) if number is not None else None
 
 
 def main():
@@ -70,16 +110,23 @@ def main():
     with input_path.open("r", encoding="utf-8") as file:
         assets = json.load(file)
 
-    prices = download_prices(assets)
+    prices, failures, successful_asset_ids = download_prices(assets)
 
     output = {
-        "prices": prices
+        "prices": prices,
+        "summary": {
+            "requested_assets": len(assets),
+            "successful_assets": len(successful_asset_ids),
+            "failed_assets": len(failures),
+            "downloaded_records": len(prices)
+        },
+        "failures": failures
     }
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
     with output_path.open("w", encoding="utf-8") as file:
-        json.dump(output, file, ensure_ascii=False)
+        json.dump(output, file, ensure_ascii=False, allow_nan=False)
 
     logging.info("Downloaded %s price records.", len(prices))
 
