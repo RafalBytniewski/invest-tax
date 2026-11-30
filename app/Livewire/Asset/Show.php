@@ -65,9 +65,7 @@ class Show extends Component
     protected function refreshAssetData(AssetCalculator $calculator, ExchangeRateService $rate): void
     {
         $this->getTVAssetSymbol($this->asset);
-        $this->assetCurrency = $this->asset->asset_type === 'crypto'
-            ? 'USD'
-            : $this->asset->exchange?->currency;
+        $this->assetCurrency = strtoupper((string) $this->asset->currency) ?: null;
         $this->latestPrice = $this->asset->assetPrices()->latest('date')->first();
 
         $this->chartData = $this->asset->assetPrices()
@@ -135,9 +133,7 @@ class Show extends Component
         $this->walletCurrency = $currencies->first()
             ?? strtoupper((string) $transactions->first()->wallet?->currency)
             ?: null;
-        $this->assetCurrency = $this->asset->asset_type === 'crypto'
-            ? 'USD'
-            : $this->asset->exchange?->currency;
+        $this->assetCurrency = strtoupper((string) $this->asset->currency) ?: null;
 
         if ($this->quantity <= 0) {
             $this->positionValue = 0;

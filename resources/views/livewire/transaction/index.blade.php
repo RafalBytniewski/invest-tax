@@ -90,7 +90,7 @@
                             <td class="whitespace-nowrap px-2 py-3 tabular-nums text-gray-700 dark:text-zinc-200">{{ abs($transaction->quantity) }}</td>
                             <td class="whitespace-nowrap px-2 py-3 tabular-nums text-gray-700 dark:text-zinc-200">
                                 {{ number_format($transaction->price_per_unit, 2, ',', ' ') }}
-                                <span class="text-xs text-gray-500 dark:text-zinc-400">{{ $transaction->asset?->exchange?->currency ?? $transaction->currency }}</span>
+                                <span class="text-xs text-gray-500 dark:text-zinc-400">{{ $transaction->currency }}</span>
                             </td>
                             <td class="whitespace-nowrap px-2 py-3 tabular-nums text-gray-700 dark:text-zinc-200">
                                 {{ number_format(abs($transaction->total_value), 2, ',', ' ') }}

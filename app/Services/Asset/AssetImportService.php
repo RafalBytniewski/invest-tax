@@ -42,15 +42,16 @@ class AssetImportService
             foreach ($this->readAssets($filePath) as $item) {
                 $currentAsset++;
                 $symbol = $item['symbol'] ?? null;
-                if (!$symbol) {
+                if (! $symbol) {
                     throw new RuntimeException("Asset at position {$currentAsset} has no symbol.");
                 }
 
                 $asset = $assets->get($symbol);
-                if (!$asset) {
+                if (! $asset) {
                     $asset = new Asset([
                         'symbol' => $symbol,
                         'asset_type' => $assetType,
+                        'currency' => $this->resolveCurrency($item, $assetType),
                         'name' => $item['name'] ?? $symbol,
                         'exchange_id' => $this->mapExchange($item['exchange'] ?? null),
                     ]);
@@ -59,14 +60,17 @@ class AssetImportService
                     $stats['existing_assets']++;
                 }
 
-                if (is_null($asset->sector) && !empty($item['sector'])) {
+                if (is_null($asset->sector) && ! empty($item['sector'])) {
                     $asset->sector = $item['sector'];
                 }
-                if (is_null($asset->industry) && !empty($item['industry'])) {
+                if (is_null($asset->industry) && ! empty($item['industry'])) {
                     $asset->industry = $item['industry'];
                 }
-                if (empty($asset->name) && !empty($item['name'])) {
+                if (empty($asset->name) && ! empty($item['name'])) {
                     $asset->name = $item['name'];
+                }
+                if ($asset->currency === null) {
+                    $asset->currency = $this->resolveCurrency($item, $assetType, $asset->exchange_id);
                 }
                 $asset->save();
                 $assets->put($symbol, $asset);
@@ -128,7 +132,7 @@ class AssetImportService
             $object = '';
             $started = false;
 
-            while (!feof($handle)) {
+            while (! feof($handle)) {
                 $chunk = fread($handle, 1024 * 1024);
                 if ($chunk === false) {
                     throw new RuntimeException('Unable to read import file.');
@@ -137,7 +141,7 @@ class AssetImportService
                 $length = strlen($chunk);
                 for ($i = 0; $i < $length; $i++) {
                     $char = $chunk[$i];
-                    if (!$inArray) {
+                    if (! $inArray) {
                         if (ctype_space($char)) {
                             continue;
                         }
@@ -145,6 +149,7 @@ class AssetImportService
                             throw new RuntimeException('Import JSON must contain a top-level array.');
                         }
                         $inArray = true;
+
                         continue;
                     }
 
@@ -161,6 +166,7 @@ class AssetImportService
                         $started = true;
                         $depth = 1;
                         $object = '{';
+
                         continue;
                     }
 
@@ -173,6 +179,7 @@ class AssetImportService
                         } elseif ($char === '"') {
                             $inString = false;
                         }
+
                         continue;
                     }
 
@@ -188,7 +195,7 @@ class AssetImportService
                         try {
                             $item = json_decode($object, true, 512, JSON_THROW_ON_ERROR);
                         } catch (JsonException $e) {
-                            throw new RuntimeException('Invalid JSON asset record: ' . $e->getMessage(), 0, $e);
+                            throw new RuntimeException('Invalid JSON asset record: '.$e->getMessage(), 0, $e);
                         }
                         yield $item;
                         $object = '';
@@ -197,7 +204,7 @@ class AssetImportService
                 }
             }
 
-            if (!$inArray || $started || $depth !== 0) {
+            if (! $inArray || $started || $depth !== 0) {
                 throw new RuntimeException('Unexpected end of import JSON.');
             }
         } finally {
@@ -213,7 +220,7 @@ class AssetImportService
         foreach ($dividends as $dividend) {
             $date = $dividend['date'];
             $amount = $dividend['amount'];
-            $key = $date . "\0" . $amount;
+            $key = $date."\0".$amount;
             if (isset($keys[$key])) {
                 continue;
             }
@@ -233,7 +240,7 @@ class AssetImportService
             ->get(['ex_date', 'amount']);
 
         foreach ($existing as $row) {
-            unset($rows[$row->ex_date . "\0" . $row->amount]);
+            unset($rows[$row->ex_date."\0".$row->amount]);
         }
 
         foreach (array_chunk(array_values($rows), self::BATCH_SIZE) as $batch) {
@@ -261,9 +268,10 @@ class AssetImportService
 
     private function mapExchange(?string $exchange): ?int
     {
-        if (!$exchange) {
+        if (! $exchange) {
             return null;
         }
+
         return match (strtoupper(trim($exchange))) {
             'GPW' => 2,
             'NASDAQ' => 3,
@@ -272,5 +280,20 @@ class AssetImportService
             'XPAR' => 6,
             default => null,
         };
+    }
+
+    private function resolveCurrency(array $item, string $assetType, ?int $exchangeId = null): ?string
+    {
+        $currency = $item['currency'] ?? null;
+
+        if (! $currency && $exchangeId !== null) {
+            $currency = DB::table('exchanges')->where('id', $exchangeId)->value('currency');
+        }
+
+        if (! $currency && $assetType === 'crypto') {
+            $currency = 'USD';
+        }
+
+        return filled($currency) ? strtoupper((string) $currency) : null;
     }
 }

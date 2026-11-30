@@ -16,7 +16,7 @@ class Dividends extends Component
 
     public function mount(Asset $asset): void
     {
-        $this->asset = $asset->load('exchange');
+        $this->asset = $asset;
     }
 
     public function render(): View

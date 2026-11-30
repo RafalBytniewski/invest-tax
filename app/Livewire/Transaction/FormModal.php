@@ -503,13 +503,7 @@ class FormModal extends Component
             return null;
         }
 
-        $currency = $asset->exchange?->currency;
-
-        if ($currency === null && $asset->asset_type === 'crypto') {
-            $currency = 'USD';
-        }
-
-        return strtoupper((string) ($currency ?: $walletCurrency)) ?: null;
+        return strtoupper((string) ($asset->currency ?: $walletCurrency)) ?: null;
     }
 
     protected function legacyExchangeRate(): float
@@ -542,7 +536,7 @@ class FormModal extends Component
         }
 
         return Asset::query()
-            ->select(['id', 'name', 'symbol', 'asset_type', 'exchange_id'])
+            ->select(['id', 'name', 'symbol', 'asset_type', 'currency', 'exchange_id'])
             ->with('exchange:id,name,symbol,currency')
             ->whereIn('asset_type', array_keys($this->assetTypeLabels))
             ->where(function (Builder $query) use ($search): void {

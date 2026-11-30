@@ -94,6 +94,7 @@ class TransactionIndexTest extends TestCase
             'symbol' => strtoupper(substr($name, 0, 3)),
             'name' => $name,
             'asset_type' => 'stock',
+            'currency' => 'PLN',
         ]);
     }
 

@@ -63,7 +63,6 @@ class WalletSnapshotService
             ->pluck('asset_id');
 
         $assets = Asset::query()
-            ->with('exchange')
             ->whereIn('id', $assetIds)
             ->get()
             ->keyBy('id');
@@ -88,9 +87,7 @@ class WalletSnapshotService
             }
 
             $asset = $assets->get($position->asset_id);
-            $assetCurrency = $asset?->asset_type === 'crypto'
-                ? 'USD'
-                : strtoupper((string) $asset?->exchange?->currency);
+            $assetCurrency = strtoupper((string) $asset?->currency);
 
             if ($assetCurrency === '') {
                 $isComplete = false;

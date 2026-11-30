@@ -862,7 +862,7 @@
                                 </td>
                                 <td class="px-2 py-2 tabular-nums text-gray-700 dark:text-zinc-200">
                                     {{ rtrim(rtrim($dividend->amount, '0'), '.') }}
-                                    <span class="ml-1 text-xs text-gray-500 dark:text-zinc-400">{{ $asset->asset_type === 'crypto' ? 'USD' : ($asset->exchange?->currency ?? '') }}</span>
+                                    <span class="ml-1 text-xs text-gray-500 dark:text-zinc-400">{{ $asset->currency ?? '' }}</span>
                                 </td>
                             </tr>
                         @endforeach

@@ -156,8 +156,8 @@ class TransactionFormModalTest extends TestCase
     {
         $user = User::factory()->create();
         $wallet = $this->createWallet($user, 'Main wallet');
-        $exchange = $this->createExchange('USD');
-        $asset = $this->createAsset('Apple', $exchange);
+        $exchange = $this->createExchange('EUR');
+        $asset = $this->createAsset('Apple', $exchange, 'USD');
 
         $this->actingAs($user);
         Storage::fake('local');
@@ -294,12 +294,13 @@ class TransactionFormModalTest extends TestCase
         ]);
     }
 
-    private function createAsset(string $name, ?Exchange $exchange = null): Asset
+    private function createAsset(string $name, ?Exchange $exchange = null, ?string $currency = null): Asset
     {
         return Asset::create([
             'symbol' => strtoupper(substr($name, 0, 3)),
             'name' => $name,
             'asset_type' => 'stock',
+            'currency' => $currency ?? $exchange?->currency ?? 'PLN',
             'exchange_id' => $exchange?->id,
         ]);
     }

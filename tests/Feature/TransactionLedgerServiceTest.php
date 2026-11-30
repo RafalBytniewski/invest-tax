@@ -242,6 +242,7 @@ class TransactionLedgerServiceTest extends TestCase
             'symbol' => 'ABC',
             'name' => 'Test asset',
             'asset_type' => 'stock',
+            'currency' => 'PLN',
         ]);
     }
 }

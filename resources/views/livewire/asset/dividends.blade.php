@@ -39,7 +39,7 @@
                         <canvas
                             id="dividend-chart-{{ $asset->id }}"
                             data-dividend-chart="{{ $asset->id }}"
-                            data-dividend-currency="{{ $asset->asset_type === 'crypto' ? 'USD' : ($asset->exchange?->currency ?? '') }}"
+                            data-dividend-currency="{{ $asset->currency ?? '' }}"
                             data-chart-data='@json($dividendChartData)'
                             aria-label="Dividend amount history chart"
                             role="img"
@@ -65,7 +65,7 @@
                             <td class="whitespace-nowrap px-2 py-3 tabular-nums text-gray-700 dark:text-zinc-200">
                                 {{ rtrim(rtrim((string) $dividend->amount, '0'), '.') ?: '0' }}
                                 <span class="ml-1 text-xs text-gray-500 dark:text-zinc-400">
-                                    {{ $asset->asset_type === 'crypto' ? 'USD' : ($asset->exchange?->currency ?? '') }}
+                                    {{ $asset->currency ?? '' }}
                                 </span>
                             </td>
                         </tr>

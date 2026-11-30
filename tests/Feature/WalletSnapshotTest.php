@@ -219,6 +219,7 @@ class WalletSnapshotTest extends TestCase
             'symbol' => 'ABC',
             'name' => 'Test asset',
             'asset_type' => 'stock',
+            'currency' => $currency,
             'exchange_id' => $exchange->id,
         ]);
     }
