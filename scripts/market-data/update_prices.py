@@ -21,12 +21,22 @@ def download_prices(assets):
 
     for asset in assets:
         asset_id = asset["id"]
-        symbol = asset["symbol"]
+        symbol = asset.get("symbol", "")
+        yahoo_symbol = asset.get("yahoo_symbol")
+
+        if not yahoo_symbol:
+            failures.append({
+                "asset_id": asset_id,
+                "symbol": symbol,
+                "yahoo_symbol": yahoo_symbol,
+                "error": "Missing Yahoo symbol"
+            })
+            continue
 
         try:
-            logging.info("Downloading %s", symbol)
+            logging.info("Downloading %s for %s", yahoo_symbol, symbol)
 
-            ticker = yf.Ticker(symbol)
+            ticker = yf.Ticker(yahoo_symbol)
 
             # Pobieramy ostatnie 7 dni zamiast całej historii.
             # Kilka dni zapasu pozwala uzupełnić brakujące notowania.
@@ -41,6 +51,7 @@ def download_prices(assets):
                 failures.append({
                     "asset_id": asset_id,
                     "symbol": symbol,
+                    "yahoo_symbol": yahoo_symbol,
                     "error": "No data returned"
                 })
                 continue
@@ -49,7 +60,7 @@ def download_prices(assets):
                 close = finite_number(row["Close"])
 
                 if close is None:
-                    logging.warning("Invalid close price for %s on %s", symbol, date)
+                    logging.warning("Invalid close price for %s on %s", yahoo_symbol, date)
                     continue
 
                 results.append({
@@ -67,14 +78,16 @@ def download_prices(assets):
                 failures.append({
                     "asset_id": asset_id,
                     "symbol": symbol,
+                    "yahoo_symbol": yahoo_symbol,
                     "error": "No valid close prices returned"
                 })
 
         except Exception as exception:
-            logging.exception("Failed to download %s", symbol)
+            logging.exception("Failed to download %s for %s", yahoo_symbol, symbol)
             failures.append({
                 "asset_id": asset_id,
                 "symbol": symbol,
+                "yahoo_symbol": yahoo_symbol,
                 "error": str(exception)
             })
 

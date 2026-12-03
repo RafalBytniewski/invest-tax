@@ -15,7 +15,7 @@ class UpdateAssetPrices extends Command
 {
     protected $signature = 'assets:update-prices
                             {--country= : Country of the exchange}
-                            {--all : Update all assets with a symbol}';
+                            {--all : Update all assets with a Yahoo symbol}';
 
     protected $description = 'Update asset prices using Yahoo Finance';
 
@@ -32,12 +32,27 @@ class UpdateAssetPrices extends Command
             });
         }
 
+        $missingYahooSymbolCount = (clone $assetsQuery)
+            ->where(function ($query): void {
+                $query->whereNull('yahoo_symbol')
+                    ->orWhere('yahoo_symbol', '');
+            })
+            ->count();
+
         $assets = $assetsQuery
-            ->get(['id', 'symbol']);
+            ->whereNotNull('yahoo_symbol')
+            ->where('yahoo_symbol', '<>', '')
+            ->get(['id', 'symbol', 'yahoo_symbol']);
 
         if ($assets->isEmpty()) {
             $scope = $updateAll ? 'all countries' : "country: {$country}";
             $this->warn("No assets found for {$scope}.");
+
+            if ($missingYahooSymbolCount > 0) {
+                $this->warn("Skipped assets without Yahoo symbols: {$missingYahooSymbolCount}.");
+
+                return self::FAILURE;
+            }
 
             return self::SUCCESS;
         }
@@ -48,6 +63,7 @@ class UpdateAssetPrices extends Command
         $payload = $assets->map(fn ($asset) => [
             'id' => $asset->id,
             'symbol' => $asset->symbol,
+            'yahoo_symbol' => $asset->yahoo_symbol,
         ])->values()->all();
 
         $runId = (string) Str::uuid();
@@ -151,20 +167,24 @@ class UpdateAssetPrices extends Command
             $summary = is_array($data['summary'] ?? null) ? $data['summary'] : [];
             $failedAssets = is_array($data['failures'] ?? null) ? $data['failures'] : [];
             $successfulAssets = (int) ($summary['successful_assets'] ?? 0);
-            $status = count($failedAssets) > 0 || $successfulAssets < $assets->count()
+            $status = $missingYahooSymbolCount > 0
+                || count($failedAssets) > 0
+                || $successfulAssets < $assets->count()
                 ? 'PARTIAL'
                 : 'SUCCESS';
 
             $this->info("Market data update: {$status}");
             $this->line("Requested assets: {$assets->count()}");
+            $this->line("Skipped assets without Yahoo symbols: {$missingYahooSymbolCount}");
             $this->line("Successful assets: {$successfulAssets}");
             $this->line('Failed assets: '.count($failedAssets));
             $this->line('Imported records: '.count($rows));
 
             foreach ($failedAssets as $failure) {
                 $this->warn(sprintf(
-                    '%s: %s',
+                    '%s (Yahoo: %s): %s',
                     $failure['symbol'] ?? $failure['asset_id'] ?? 'unknown asset',
+                    $failure['yahoo_symbol'] ?? 'unknown',
                     $failure['error'] ?? 'Unknown error'
                 ));
             }

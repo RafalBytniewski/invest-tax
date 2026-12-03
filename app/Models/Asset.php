@@ -21,6 +21,7 @@ class Asset extends Model
         'name',
         'image',
         'symbol',
+        'yahoo_symbol',
         'asset_type',
         'currency',
         'sector',

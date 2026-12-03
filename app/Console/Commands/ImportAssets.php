@@ -18,7 +18,7 @@ class ImportAssets extends Command
         crypto
 
         php artisan assets:import 'file-name'
-        --reset - delete all prices for the selected asset type
+        ***WARNING*** --reset - delete all ASSETS withprices for the selected asset type
     */
 
     protected $signature = 'assets:import {type} {--reset}';

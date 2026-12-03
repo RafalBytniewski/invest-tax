@@ -39,6 +39,13 @@ class AssetResource extends Resource
                             ->maxLength(255)
                             ->extraAttributes(['style' => 'text-transform: uppercase;'])
                             ->dehydrateStateUsing(fn ($state) => strtoupper($state)),
+                        TextInput::make('yahoo_symbol')
+                            ->label('Yahoo symbol')
+                            ->required()
+                            ->maxLength(255)
+                            ->helperText('Symbol used to download prices from Yahoo Finance, for example CDR.WA.')
+                            ->extraAttributes(['style' => 'text-transform: uppercase;'])
+                            ->dehydrateStateUsing(fn ($state) => filled($state) ? strtoupper($state) : null),
                         Select::make('asset_type')
                             ->required()
                             ->label('Asset type')
@@ -77,6 +84,8 @@ class AssetResource extends Resource
                 TextColumn::make('name'),
                 ImageColumn::make('image'),
                 TextColumn::make('symbol'),
+                TextColumn::make('yahoo_symbol')
+                    ->label('Yahoo symbol'),
                 TextColumn::make('asset_type')
                     ->label('Asset Type')
                     ->formatStateUsing(fn ($state) => match ($state) {
