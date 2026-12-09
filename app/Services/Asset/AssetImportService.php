@@ -50,6 +50,7 @@ class AssetImportService
                 if (! $asset) {
                     $asset = new Asset([
                         'symbol' => $symbol,
+                        'yahoo_symbol' => $this->resolveYahooSymbol($item, $symbol, $assetType),
                         'asset_type' => $assetType,
                         'currency' => $this->resolveCurrency($item, $assetType),
                         'name' => $item['name'] ?? $symbol,
@@ -68,6 +69,9 @@ class AssetImportService
                 }
                 if (empty($asset->name) && ! empty($item['name'])) {
                     $asset->name = $item['name'];
+                }
+                if (filled($item['yahoo_symbol'] ?? null)) {
+                    $asset->yahoo_symbol = $item['yahoo_symbol'];
                 }
                 if ($asset->currency === null) {
                     $asset->currency = $this->resolveCurrency($item, $assetType, $asset->exchange_id);
@@ -279,6 +283,24 @@ class AssetImportService
             'NYSE' => 5,
             'XPAR' => 6,
             default => null,
+        };
+    }
+
+    private function resolveYahooSymbol(array $item, string $symbol, string $assetType): string
+    {
+        if (filled($item['yahoo_symbol'] ?? null)) {
+            return (string) $item['yahoo_symbol'];
+        }
+
+        $exchange = strtoupper(trim((string) ($item['exchange'] ?? '')));
+
+        return match ($exchange) {
+            'GPW' => $symbol.'.WA',
+            'LSE' => $symbol.'.L',
+            'XETRA' => $symbol.'.DE',
+            'XPAR' => $symbol.'.PA',
+            'NASDAQ', 'NYSE' => $symbol,
+            default => $assetType === 'crypto' ? $symbol.'-USD' : $symbol,
         };
     }
 
