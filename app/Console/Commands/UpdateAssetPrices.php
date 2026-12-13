@@ -15,20 +15,55 @@ class UpdateAssetPrices extends Command
 {
     protected $signature = 'assets:update-prices
                             {--country= : Country of the exchange}
+                            {--region= : Region of the exchange (currently: europe)}
                             {--all : Update all assets with a Yahoo symbol}';
 
     protected $description = 'Update asset prices using Yahoo Finance';
 
+    /**
+     * @var array<string, list<string>>
+     */
+    private const REGION_COUNTRIES = [
+        'europe' => [
+            'poland',
+            'germany',
+            'france',
+            'great_britain',
+        ],
+    ];
+
     public function handle(): int
     {
         $country = strtolower(trim((string) $this->option('country')));
-        $updateAll = $this->option('all') || $country === '';
+        $region = strtolower(trim((string) $this->option('region')));
+        $updateAll = (bool) $this->option('all');
+
+        if (! $updateAll && $country !== '' && $region !== '') {
+            $this->error('The --country and --region options cannot be used together.');
+
+            return self::FAILURE;
+        }
+
+        $updateAll = $updateAll || ($country === '' && $region === '');
+
+        $regionCountries = self::REGION_COUNTRIES[$region] ?? null;
+
+        if ($region !== '' && $regionCountries === null) {
+            $this->error("Unsupported region: {$region}.");
+
+            return self::FAILURE;
+        }
+
+        $countryScope = $regionCountries ?? ($country !== '' ? [$country] : []);
 
         $assetsQuery = Asset::query()->whereNotNull('symbol');
 
         if (! $updateAll) {
-            $assetsQuery->whereHas('exchange', function ($query) use ($country): void {
-                $query->whereRaw('LOWER(country) = ?', [$country]);
+            $assetsQuery->whereHas('exchange', function ($query) use ($countryScope): void {
+                $query->whereRaw(
+                    'LOWER(country) IN ('.implode(', ', array_fill(0, count($countryScope), '?')).')',
+                    $countryScope
+                );
             });
         }
 
@@ -45,7 +80,7 @@ class UpdateAssetPrices extends Command
             ->get(['id', 'symbol', 'yahoo_symbol']);
 
         if ($assets->isEmpty()) {
-            $scope = $updateAll ? 'all countries' : "country: {$country}";
+            $scope = $this->scopeLabel($updateAll, $country, $region);
             $this->warn("No assets found for {$scope}.");
 
             if ($missingYahooSymbolCount > 0) {
@@ -57,7 +92,7 @@ class UpdateAssetPrices extends Command
             return self::SUCCESS;
         }
 
-        $scope = $updateAll ? 'all countries' : $country;
+        $scope = $this->scopeLabel($updateAll, $country, $region);
         $this->info("Found {$assets->count()} assets for {$scope}.");
 
         $payload = $assets->map(fn ($asset) => [
@@ -94,6 +129,7 @@ class UpdateAssetPrices extends Command
         if (! $process->isSuccessful()) {
             Log::error('Yahoo Finance update failed', [
                 'country' => $country,
+                'region' => $region,
                 'run_id' => $runId,
                 'error' => $process->getErrorOutput(),
                 'output' => $process->getOutput(),
@@ -193,6 +229,7 @@ class UpdateAssetPrices extends Command
         } catch (Throwable $exception) {
             Log::error('Price import failed', [
                 'country' => $country,
+                'region' => $region,
                 'run_id' => $runId,
                 'message' => $exception->getMessage(),
             ]);
@@ -201,6 +238,15 @@ class UpdateAssetPrices extends Command
 
             return self::FAILURE;
         }
+    }
+
+    private function scopeLabel(bool $updateAll, string $country, string $region): string
+    {
+        return match (true) {
+            $updateAll => 'all countries',
+            $region !== '' => "region: {$region}",
+            default => "country: {$country}",
+        };
     }
 
     /**

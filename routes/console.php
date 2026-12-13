@@ -22,11 +22,11 @@ Schedule::command('assets:update-prices --country=usa')
     ->graceTimeInMinutes(35)
     ->storeOutputInDb();
 
-Schedule::command('assets:update-prices --country=poland')
+Schedule::command('assets:update-prices --region=europe')
     ->weekdays()
     ->dailyAt('21:00')
     ->timezone('Europe/Warsaw')
     ->withoutOverlapping()
-    ->monitorName('Update Poland asset prices')
+    ->monitorName('Update Europe asset prices')
     ->graceTimeInMinutes(35)
     ->storeOutputInDb();
