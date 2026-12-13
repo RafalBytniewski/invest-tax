@@ -11,17 +11,17 @@ use App\Models\Wallet;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-class PruneUnusedPlStockAssetsTest extends TestCase
+class PruneUnusedUsStockAssetsTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_dry_run_lists_unused_gpw_assets_without_removing_them(): void
+    public function test_dry_run_lists_unused_us_assets_without_removing_them(): void
     {
-        [$unusedAsset, $usedAsset] = $this->createGpwAssets();
+        [$unusedAsset, $usedAsset] = $this->createUsAssets();
 
-        $this->artisan('assets:prune-unused-pl-stock-assets')
+        $this->artisan('assets:prune-unused-us-stock-assets')
             ->assertExitCode(0)
-            ->expectsOutputToContain('Found 1 unused GPW stock asset(s).')
+            ->expectsOutputToContain('Found 1 unused NASDAQ/NYSE stock asset(s).')
             ->expectsOutputToContain($unusedAsset->symbol)
             ->expectsOutputToContain('Dry-run only. No assets were removed.');
 
@@ -29,13 +29,13 @@ class PruneUnusedPlStockAssetsTest extends TestCase
         $this->assertDatabaseHas('assets', ['id' => $usedAsset->id]);
     }
 
-    public function test_execute_removes_only_unused_gpw_assets(): void
+    public function test_execute_removes_only_unused_us_assets(): void
     {
-        [$unusedAsset, $usedAsset] = $this->createGpwAssets();
+        [$unusedAsset, $usedAsset] = $this->createUsAssets();
 
-        $this->artisan('assets:prune-unused-pl-stock-assets', ['--execute' => true])
+        $this->artisan('assets:prune-unused-us-stock-assets', ['--execute' => true])
             ->assertExitCode(0)
-            ->expectsOutputToContain('Removed 1 unused GPW stock asset(s).');
+            ->expectsOutputToContain('Removed 1 unused NASDAQ/NYSE stock asset(s).');
 
         $this->assertDatabaseMissing('assets', ['id' => $unusedAsset->id]);
         $this->assertDatabaseHas('assets', ['id' => $usedAsset->id]);
@@ -45,35 +45,35 @@ class PruneUnusedPlStockAssetsTest extends TestCase
     /**
      * @return array{0: Asset, 1: Asset}
      */
-    private function createGpwAssets(): array
+    private function createUsAssets(): array
     {
         $exchange = Exchange::create([
-            'name' => 'GPW',
-            'symbol' => 'GPW',
-            'country' => 'Poland',
-            'currency' => 'PLN',
-            'timezone' => 'Europe/Warsaw',
-            'url' => 'https://www.gpw.pl',
-            'trading_hours' => '09:00-17:00',
+            'name' => 'NASDAQ',
+            'symbol' => 'NASDAQ',
+            'country' => 'United States',
+            'currency' => 'USD',
+            'timezone' => 'America/New_York',
+            'url' => 'https://www.nasdaq.com',
+            'trading_hours' => '09:30-16:00',
             'image' => '',
-            'region' => 'Europe',
+            'region' => 'North America',
         ]);
 
         $unusedAsset = Asset::create([
             'symbol' => 'UNUSED',
-            'yahoo_symbol' => 'UNUSED.WA',
-            'name' => 'Unused GPW asset',
+            'yahoo_symbol' => 'UNUSED',
+            'name' => 'Unused NASDAQ asset',
             'asset_type' => 'stock',
-            'currency' => 'PLN',
+            'currency' => 'USD',
             'exchange_id' => $exchange->id,
         ]);
 
         $usedAsset = Asset::create([
             'symbol' => 'USED',
-            'yahoo_symbol' => 'USED.WA',
-            'name' => 'Used GPW asset',
+            'yahoo_symbol' => 'USED',
+            'name' => 'Used NASDAQ asset',
             'asset_type' => 'stock',
-            'currency' => 'PLN',
+            'currency' => 'USD',
             'exchange_id' => $exchange->id,
         ]);
 
@@ -88,14 +88,14 @@ class PruneUnusedPlStockAssetsTest extends TestCase
             'user_id' => $user->id,
             'broker_id' => $broker->id,
             'name' => 'Test wallet',
-            'currency' => 'PLN',
+            'currency' => 'USD',
         ]);
 
         Transaction::create([
             'wallet_id' => $wallet->id,
             'asset_id' => $usedAsset->id,
             'type' => 'buy',
-            'currency' => 'PLN',
+            'currency' => 'USD',
             'quantity' => 1,
             'price_per_unit' => 100,
             'total_value' => 100,
