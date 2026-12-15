@@ -94,13 +94,13 @@ class AssetImportService
                         'updated_at' => now(),
                     ];
                     if (count($priceRows) >= self::BATCH_SIZE) {
-                        AssetPrice::upsert($priceRows, ['asset_id', 'date', 'source'], ['close_price', 'updated_at']);
+                        AssetPrice::upsert($priceRows, ['asset_id', 'date'], ['close_price', 'source', 'updated_at']);
                         $priceRows = [];
                     }
                     $stats['prices_processed']++;
                 }
                 if ($priceRows) {
-                    AssetPrice::upsert($priceRows, ['asset_id', 'date', 'source'], ['close_price', 'updated_at']);
+                    AssetPrice::upsert($priceRows, ['asset_id', 'date'], ['close_price', 'source', 'updated_at']);
                 }
 
                 $dividends = $item['dividends'] ?? [];

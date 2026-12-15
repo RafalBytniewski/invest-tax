@@ -44,7 +44,8 @@ def download_prices(assets):
                 period="7d",
                 interval="1d",
                 auto_adjust=False,
-                actions=False
+                actions=False,
+                repair=True
             )
 
             if history.empty:
@@ -57,18 +58,30 @@ def download_prices(assets):
                 continue
 
             for date, row in history.iterrows():
+                open_price = finite_number(row["Open"])
+                low_price = finite_number(row["Low"])
+                high_price = finite_number(row["High"])
                 close = finite_number(row["Close"])
 
-                if close is None:
-                    logging.warning("Invalid close price for %s on %s", yahoo_symbol, date)
+                if (
+                    open_price is None
+                    or low_price is None
+                    or high_price is None
+                    or close is None
+                    or min(open_price, low_price, high_price, close) <= 0
+                    or low_price > high_price
+                    or close < low_price
+                    or close > high_price
+                ):
+                    logging.warning("Invalid OHLC prices for %s on %s", yahoo_symbol, date)
                     continue
 
                 results.append({
                     "asset_id": asset_id,
                     "date": date.strftime("%Y-%m-%d"),
-                    "open": finite_number(row["Open"]),
-                    "high": finite_number(row["High"]),
-                    "low": finite_number(row["Low"]),
+                    "open": open_price,
+                    "high": high_price,
+                    "low": low_price,
                     "close": close,
                     "volume": finite_integer(row["Volume"])
                 })

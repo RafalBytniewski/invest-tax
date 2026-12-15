@@ -184,11 +184,24 @@ class UpdateAssetPrices extends Command
                 ];
             }
 
+            $priceDates = array_values(array_unique(array_column($rows, 'date')));
+            $protectedPriceKeys = DB::table('asset_prices')
+                ->whereIn('asset_id', $assetIds)
+                ->whereIn('date', $priceDates)
+                ->where('source', 'json_import')
+                ->get(['asset_id', 'date'])
+                ->mapWithKeys(fn ($price): array => [$price->asset_id.'|'.$price->date => true]);
+
+            $rows = array_values(array_filter(
+                $rows,
+                fn (array $row): bool => ! $protectedPriceKeys->has($row['asset_id'].'|'.$row['date'])
+            ));
+
             DB::transaction(function () use ($rows): void {
                 foreach (array_chunk($rows, 500) as $batch) {
                     DB::table('asset_prices')->upsert(
                         $batch,
-                        ['asset_id', 'date', 'source'],
+                        ['asset_id', 'date'],
                         [
                             'open_price',
                             'low_price',
@@ -266,20 +279,29 @@ class UpdateAssetPrices extends Command
             throw new \RuntimeException('Python output contains an incomplete price record.');
         }
 
-        if (! is_numeric($price['close']) || ! is_finite((float) $price['close'])) {
-            throw new \RuntimeException('Price field [close] must be a finite number.');
+        if (! is_numeric($price['close']) || ! is_finite((float) $price['close']) || (float) $price['close'] <= 0) {
+            throw new \RuntimeException('Price field [close] must be a positive finite number.');
         }
 
         foreach (['open', 'low', 'high'] as $field) {
-            if (! array_key_exists($field, $price)) {
+            if (! array_key_exists($field, $price) || $price[$field] === null) {
                 throw new \RuntimeException("Price field [{$field}] is missing.");
             }
 
-            if ($price[$field] !== null
-                && (! is_numeric($price[$field]) || ! is_finite((float) $price[$field]))
+            if (! is_numeric($price[$field])
+                || ! is_finite((float) $price[$field])
+                || (float) $price[$field] <= 0
             ) {
-                throw new \RuntimeException("Price field [{$field}] must be a finite number.");
+                throw new \RuntimeException("Price field [{$field}] must be a positive finite number.");
             }
+        }
+
+        $low = (float) $price['low'];
+        $high = (float) $price['high'];
+        $close = (float) $price['close'];
+
+        if ($low > $high || $close < $low || $close > $high) {
+            throw new \RuntimeException('Price fields must satisfy low <= close <= high.');
         }
     }
 }

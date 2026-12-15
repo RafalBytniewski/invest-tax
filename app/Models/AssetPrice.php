@@ -22,14 +22,15 @@ class AssetPrice extends Model
         'close_price',
         'source',
         'date',
-        'asset_id'
+        'asset_id',
     ];
 
     protected $casts = [
-        'date' => 'date',
+        'date' => 'date:Y-m-d',
     ];
 
-    public function asset(): BelongsTo{
+    public function asset(): BelongsTo
+    {
         return $this->belongsTo(Asset::class);
     }
 }
